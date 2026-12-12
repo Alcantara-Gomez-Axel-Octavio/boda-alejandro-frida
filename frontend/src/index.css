@@ -1,0 +1,55 @@
+@import "tailwindcss";
+
+@theme {
+  --font-script: "Great Vibes", "Pinyon Script", cursive;
+  --font-serif: "Cormorant Garamond", Georgia, serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+
+  /* Paleta Ecuestre Editorial / Hacienda Moderna */
+  --color-lino-crudo: #F6F3EC;
+  --color-piedra-calida: #EFECE6;
+  --color-cafe-espresso: #2A1E17;
+  --color-cuero-oscuro: #1C1512;
+  --color-bronce-viejo: #B89152;
+  --color-dorado-mate: #9E7B42;
+  --color-verde-olivo: #5C6453;
+  --color-terracota-suave: #8E4A3B;
+  --color-borde-sutil: #D8D0C5;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    background-color: #F6F3EC;
+    color: #2A1E17;
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  body {
+    margin: 0;
+    padding: 0;
+    overscroll-behavior-y: none;
+  }
+}
+
+@layer utilities {
+  .font-script {
+    font-family: var(--font-script);
+  }
+
+  .sombra-editorial {
+    box-shadow: 0 12px 35px -10px rgba(42, 30, 23, 0.08);
+  }
+
+  .sombra-editorial-fuerte {
+    box-shadow: 0 20px 50px -12px rgba(28, 21, 18, 0.14);
+  }
+
+  /* Aceleración dedicada por GPU para scroll fluido en iOS Safari y Android Chrome */
+  .gpu-layer {
+    will-change: transform, opacity;
+    transform: translateZ(0);
+    backface-visibility: hidden;
+    -webkit-backface-visibility: hidden;
+  }
+}
