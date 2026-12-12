@@ -2,12 +2,42 @@
 <html lang="es">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <meta
       name="viewport"
       content="width=device-width, initial-scale=1.0, viewport-fit=cover"
     />
     <title>Alejandro y Frida · 30 · Enero · 2027</title>
+    <meta
+      name="description"
+      content="Invitación a la boda de Alejandro y Frida, 30 de enero de 2027. Confirma tu asistencia con el código de tu invitación."
+    />
+    <!-- Invitación privada: que no aparezca en buscadores -->
+    <meta name="robots" content="noindex, nofollow" />
+    <meta name="theme-color" content="#1C1917" />
+
+    <!-- Ícono: anillo (favicon.svg; PNG para navegadores sin SVG, iPhone y Android) -->
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/site.webmanifest" />
+    <meta name="apple-mobile-web-app-title" content="Alejandro y Frida" />
+
+    <!-- Vista previa al compartir el enlace (WhatsApp, Facebook, iMessage).
+         __SITE_URL__ se reemplaza al compilar con VITE_SITE_URL (ver vite.config.js). -->
+    <meta property="og:type" content="website" />
+    <meta property="og:locale" content="es_MX" />
+    <meta property="og:title" content="Alejandro y Frida · 30 de enero de 2027" />
+    <meta
+      property="og:description"
+      content="Nos encantaría que nos acompañes. Confirma tu asistencia con el código de tu invitación."
+    />
+    <meta property="og:url" content="__SITE_URL__/" />
+    <meta property="og:image" content="__SITE_URL__/og-imagen.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Manos de Alejandro y Frida con el anillo de compromiso" />
+    <meta name="twitter:card" content="summary_large_image" />
+
     <!-- Google Fonts: Great Vibes & Pinyon Script (Caligrafía elegante) + Plus Jakarta Sans (Contador limpio) -->
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -17,6 +47,7 @@
     />
   </head>
   <body class="bg-[#F6F3EC] text-[#2A1E17] antialiased selection:bg-[#B89152]/25 selection:text-[#1C1512]">
+    <noscript>Para ver la invitación activa JavaScript en tu navegador.</noscript>
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

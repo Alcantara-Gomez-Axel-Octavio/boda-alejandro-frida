@@ -14,6 +14,7 @@ import {
 } from 'lucide-react';
 import { useFamilia } from '../context/FamiliaContext';
 import { useCountdown } from '../hooks/useCountdown';
+import { formatearFechaLimite } from '../utils/fechas';
 import DiagramaMesaRadial from './DiagramaMesaRadial';
 
 /**
@@ -26,6 +27,7 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
     familia,
     fechaLimite,
     confirmacionCerradaServer,
+    seleccionAsientosHabilitada,
     mesas,
     cargandoMesas,
     cargandoAccion,
@@ -38,16 +40,19 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
   const [invitadoEnMapaId, setInvitadoEnMapaId] = useState(null);
   const [invitadoCargandoId, setInvitadoCargandoId] = useState(null);
 
-  // Asegura que las mesas estén cargadas al entrar al panel
+  // Asegura que las mesas estén cargadas al entrar al panel (solo en la fase de asientos)
   useEffect(() => {
-    if (familia?.id && mesas.length === 0) {
+    if (seleccionAsientosHabilitada && familia?.id && mesas.length === 0) {
       cargarMesas();
     }
-  }, [familia?.id, mesas.length, cargarMesas]);
+  }, [seleccionAsientosHabilitada, familia?.id, mesas.length, cargarMesas]);
 
   const contadorLimite = useCountdown(fechaLimite);
   const bloqueadoPorFecha =
     contadorLimite.vencido || Boolean(confirmacionCerradaServer);
+
+  // Fecha límite legible (sale del backend: FECHA_LIMITE_CONFIRMACION)
+  const fechaLimiteTexto = formatearFechaLimite(fechaLimite);
 
   if (!familia) return null;
 
@@ -64,7 +69,7 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
         tipo: nuevoEstado === 'confirmado' ? 'exito' : 'info',
         texto: res.mensaje,
       });
-      if (nuevoEstado === 'confirmado') {
+      if (nuevoEstado === 'confirmado' && seleccionAsientosHabilitada) {
         setInvitadoEnMapaId(invitado.id);
       }
     } else {
@@ -153,21 +158,29 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
             <span className="px-3 py-1 rounded-full bg-[#5C6453]/12 border border-[#5C6453]/30 text-[#5C6453] font-medium">
               {totalConfirmados} confirmados
             </span>
-            <span className="px-3 py-1 rounded-full bg-[#B89152]/15 border border-[#B89152]/40 text-[#1C1512] font-medium">
-              {totalConSilla}/{totalConfirmados} con silla
-            </span>
+            {seleccionAsientosHabilitada && (
+              <span className="px-3 py-1 rounded-full bg-[#B89152]/15 border border-[#B89152]/40 text-[#1C1512] font-medium">
+                {totalConSilla}/{totalConfirmados} con silla
+              </span>
+            )}
           </div>
         </div>
 
-        {/* CUENTA REGRESIVA LÍMITE DE CONFIRMACIÓN (10 DE ENERO DE 2027) */}
+        {/* CUENTA REGRESIVA HACIA LA FECHA LÍMITE DE CONFIRMACIÓN (viene del backend) */}
         <div className="my-6 rounded-2xl bg-[#EFECE6] border border-[#D8D0C5] p-4 sm:p-5 sombra-editorial">
           <div className="flex items-center gap-2 text-[10px] uppercase tracking-[0.22em] text-[#9E7B42] font-semibold mb-1.5">
             <Clock className="w-3.5 h-3.5 shrink-0" />
-            <span>Fecha límite para confirmar y elegir lugares</span>
+            <span>
+              {seleccionAsientosHabilitada
+                ? 'Fecha límite para confirmar y elegir lugares'
+                : 'Fecha límite para confirmar'}
+            </span>
           </div>
           <p className="text-xs sm:text-sm text-[#2A1E17]/80 leading-relaxed mb-4">
-            Puedes modificar la asistencia de tu familia y sus sillas hasta el{' '}
-            <strong className="text-[#1C1512]">10 de enero de 2027</strong>.
+            {seleccionAsientosHabilitada
+              ? 'Puedes modificar la asistencia de tu familia y sus sillas hasta el '
+              : 'Puedes confirmar o cambiar la asistencia de tu familia hasta el '}
+            <strong className="text-[#1C1512]">{fechaLimiteTexto}</strong>.
           </p>
 
           {bloqueadoPorFecha ? (
@@ -231,7 +244,9 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
           <div className="mb-4">
             <span className="inline-flex items-center gap-1.5 text-[10px] uppercase tracking-[0.26em] text-[#9E7B42] font-semibold">
               <Users className="w-3.5 h-3.5" />
-              Paso 1 · Confirmación Individual
+              {seleccionAsientosHabilitada
+                ? 'Paso 1 · Confirmación Individual'
+                : 'Confirmación Individual'}
             </span>
             <h2 className="font-serif text-2xl sm:text-3xl text-[#1C1512] mt-0.5">
               Integrantes de tu familia
@@ -263,7 +278,23 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
                           {invitado.nombre_completo}
                         </h3>
                         <div className="mt-1 text-xs text-[#2A1E17]/75">
-                          {confirmado ? (
+                          {!seleccionAsientosHabilitada ? (
+                            <span
+                              className={
+                                confirmado
+                                  ? 'text-[#5C6453]'
+                                  : declinado
+                                    ? 'text-[#8E4A3B]/85'
+                                    : ''
+                              }
+                            >
+                              {confirmado
+                                ? '¡Te esperamos!'
+                                : declinado
+                                  ? 'Lamentamos que no puedas acompañarnos'
+                                  : 'Elige si asistirás'}
+                            </span>
+                          ) : confirmado ? (
                             tieneSilla ? (
                               <span className="inline-flex items-center gap-1.5 text-[#1C1512] font-medium">
                                 <Armchair className="w-3.5 h-3.5 text-[#B89152] shrink-0" />
@@ -343,7 +374,7 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
                     </button>
                   </div>
 
-                  {confirmado && !bloqueadoPorFecha && (
+                  {seleccionAsientosHabilitada && confirmado && !bloqueadoPorFecha && (
                     <button
                       type="button"
                       onClick={() => irASelectorDeSilla(invitado.id)}
@@ -363,18 +394,24 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
           </div>
         </section>
 
-        {/* PASO 2: SELECTOR INTERACTIVO DE MESAS Y 10 SILLAS */}
-        <DiagramaMesaRadial
-          familia={familia}
-          mesas={mesas}
-          cargandoMesas={cargandoMesas}
-          cargandoAccion={cargandoAccion}
-          bloqueadoPorFecha={bloqueadoPorFecha}
-          invitadoPreseleccionadoId={invitadoEnMapaId}
-          onSeleccionarInvitado={setInvitadoEnMapaId}
-          onAsignarAsiento={asignarAsiento}
-          onRecargarMesas={cargarMesas}
-        />
+        {/* PASO 2: SELECTOR INTERACTIVO DE MESAS Y 10 SILLAS (solo en la fase de asientos) */}
+        {seleccionAsientosHabilitada ? (
+          <DiagramaMesaRadial
+            familia={familia}
+            mesas={mesas}
+            cargandoMesas={cargandoMesas}
+            cargandoAccion={cargandoAccion}
+            bloqueadoPorFecha={bloqueadoPorFecha}
+            invitadoPreseleccionadoId={invitadoEnMapaId}
+            onSeleccionarInvitado={setInvitadoEnMapaId}
+            onAsignarAsiento={asignarAsiento}
+            onRecargarMesas={cargarMesas}
+          />
+        ) : (
+          <p className="mt-8 text-center text-xs text-[#2A1E17]/70 font-serif italic">
+            Más adelante te compartiremos los lugares en las mesas.
+          </p>
+        )}
       </div>
     </motion.div>
   );

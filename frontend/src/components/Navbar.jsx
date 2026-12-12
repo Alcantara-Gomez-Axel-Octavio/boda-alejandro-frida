@@ -5,7 +5,7 @@ import { useFamilia } from '../context/FamiliaContext';
 
 const Navbar = () => {
   const location = useLocation();
-  const { familia, cerrarSesion } = useFamilia();
+  const { familia, cerrarSesion, seleccionAsientosHabilitada } = useFamilia();
 
   const isActive = (path) => location.pathname === path;
 
@@ -55,7 +55,7 @@ const Navbar = () => {
                 href="#rsvp"
                 className="hidden md:inline-block py-1 border-b-2 border-transparent text-[#2A1E17]/70 hover:text-[#1C1512] transition-colors"
               >
-                Mesas
+                {seleccionAsientosHabilitada ? 'Mesas' : 'RSVP'}
               </a>
             </>
           )}
@@ -69,7 +69,7 @@ const Navbar = () => {
             }`}
           >
             <KeyRound className="w-3.5 h-3.5 text-[#B89152]" />
-            <span>RSVP / Mesas</span>
+            <span>{seleccionAsientosHabilitada ? 'RSVP / Mesas' : 'RSVP'}</span>
           </Link>
         </nav>
 

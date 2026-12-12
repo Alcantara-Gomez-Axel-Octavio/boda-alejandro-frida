@@ -31,22 +31,32 @@ import temploImg from '../assets/Templo.jpg';
 // ============================================================================
 const FECHA_BODA_ISO = '2027-01-30T16:00:00-06:00';
 
+// Ceremonia confirmada: Templo Expiatorio del Santísimo Sacramento (Guadalajara)
 const CEREMONIA_CONFIG = {
   etiqueta: 'Ceremonia',
   lugar: 'Templo Expiatorio',
-  horario: 'Por confirmar', // Ej: '5:00 PM'
+  horario: 'Misa 4:00 p.m.',
+  llegada: 'Llegada 3:50 p.m.', // Hora a la que deben llegar los invitados (línea extra)
   mapaUrl:
     'https://www.google.com/maps/search/?api=1&query=Templo+Expiatorio+del+Santisimo+Sacramento+Guadalajara',
   imagen: temploImg,
 };
 
+// Recepción confirmada: Terraza/Salón para eventos Quinta Los Capulines
+// (Hidalgo 503, 45200 Tesistán, Jal.)
 const RECEPCION_CONFIG = {
   etiqueta: 'Recepción',
-  lugar: 'Lugar por confirmar',
-  horario: 'Próximamente',
-  mapaUrl: '', // Pega aquí el enlace de Google Maps cuando esté confirmado
-  imagen: null, // Importa y asigna la foto de la recepción aquí más adelante
+  lugar: 'Quinta Los Capulines',
+  horario: '7:50 p.m.',
+  mapaUrl: 'https://maps.app.goo.gl/h77i2KoHkpf5T6V46',
+  imagen: null, // Importa y asigna aquí una foto del salón si se quiere miniatura
 };
+
+// Padrinos de velación (se muestran debajo del título de la Sección 3)
+const PADRINOS_VELACION = [
+  'Emma Carolina Allende Covarrubias',
+  'Luis Morett Ascencio',
+];
 
 const PALETA_VESTIMENTA = [
   { nombre: 'Negro', hex: '#1C1917' },
@@ -62,8 +72,8 @@ const PALETA_VESTIMENTA = [
  * - Sección 1 (Principal.jpg): Portada limpia con "Alejandro y Frida" (#FFFFFF) en bottom-8 left-6.
  * - Sección 2 (Segunda.jpg): "Alejandro y Frida" viaja al centro (scale 1.35) y se asienta en
  *   top-8 right-6 interpolando su color a #1C1917; aparece contador Liquid Glass en bottom-8 left-6.
- * - Sección 3 (Tercera.jpg): Centro 100% libre para manos y anillo; "Ubicaciones" arriba izquierda
- *   y 2 tarjetas compactas en cristal ahumado abajo.
+ * - Sección 3 (Tercera.jpg): Centro 100% libre para manos y anillo; "Ubicaciones y Padrinos" arriba
+ *   izquierda con los padrinos de velación debajo, y 2 tarjetas compactas en cristal ahumado abajo.
  * - Sección 4 (Cuarta.jpg): Centro 100% libre para novia y caballo; "Código de Vestimenta" (#1C1917)
  *   arriba derecha, tarjeta compacta inferior y Modal Bottom Sheet deslizable hacia abajo.
  */
@@ -335,10 +345,10 @@ const HeroTransicionMovil = () => {
         <p className="text-[9px] uppercase tracking-[0.22em] text-white/70 font-medium leading-none">
           {RECEPCION_CONFIG.etiqueta}
         </p>
-        <h3 className="mt-1 text-[13px] font-semibold text-white leading-tight truncate">
+        <h3 className="mt-1 text-[13px] font-semibold text-white leading-tight line-clamp-2">
           {RECEPCION_CONFIG.lugar}
         </h3>
-        <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-white/80 font-light">
+        <p className="mt-1 flex min-w-0 max-w-full items-center gap-1 text-[10px] text-white/80 font-light">
           <Clock className="w-2.5 h-2.5 opacity-75 shrink-0" />
           <span className="truncate">{RECEPCION_CONFIG.horario}</span>
         </p>
@@ -524,8 +534,32 @@ const HeroTransicionMovil = () => {
               className="pointer-events-none px-6 gpu-layer"
             >
               <h2 className="font-script text-[2.45rem] sm:text-5xl font-normal text-white leading-none drop-shadow-[0_2px_12px_rgba(0,0,0,0.35)]">
-                Ubicaciones
+                Ubicaciones{' '}
+                <span className="block mt-1 text-[2rem] sm:text-4xl">
+                  y Padrinos
+                </span>
               </h2>
+
+              {/* Padrinos de velación: pastilla compacta de cristal ahumado en el borde
+                  superior izquierdo (ahí la foto tiene luces desenfocadas claras), sin
+                  tocar el centro (manos y anillo). Se oculta en pantallas muy bajas
+                  (teléfono en horizontal) para que las tarjetas sigan cabiendo. */}
+              <div className="mt-3 inline-block max-w-full rounded-xl bg-stone-900/45 backdrop-blur-sm border border-white/20 px-3 py-2 shadow-lg [@media(max-height:480px)]:hidden">
+                <p className="text-[10px] uppercase tracking-[0.24em] text-white font-medium leading-none">
+                  Padrinos de Velación
+                </p>
+                <div className="w-8 h-px bg-white/55 my-1.5" />
+                <ul className="space-y-0.5">
+                  {PADRINOS_VELACION.map((nombre) => (
+                    <li
+                      key={nombre}
+                      className="font-serif font-semibold text-[16px] sm:text-lg leading-snug text-white"
+                    >
+                      {nombre}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             </motion.div>
 
             {/* Centro despejado para manos y anillo */}
@@ -567,13 +601,18 @@ const HeroTransicionMovil = () => {
                     <p className="text-[9px] uppercase tracking-[0.22em] text-white/75 font-medium leading-none">
                       {CEREMONIA_CONFIG.etiqueta}
                     </p>
-                    <h3 className="mt-1 text-[13px] font-semibold text-white leading-tight truncate">
+                    <h3 className="mt-1 text-[13px] font-semibold text-white leading-tight line-clamp-2">
                       {CEREMONIA_CONFIG.lugar}
                     </h3>
-                    <p className="mt-1 inline-flex items-center gap-1 text-[10px] text-white/85 font-light">
+                    <p className="mt-1 flex min-w-0 max-w-full items-center gap-1 text-[10px] text-white/85 font-light">
                       <Clock className="w-2.5 h-2.5 opacity-80 shrink-0" />
                       <span className="truncate">{CEREMONIA_CONFIG.horario}</span>
                     </p>
+                    {CEREMONIA_CONFIG.llegada && (
+                      <p className="mt-0.5 pl-3.5 truncate text-[10px] text-white font-medium">
+                        {CEREMONIA_CONFIG.llegada}
+                      </p>
+                    )}
                   </div>
                 </a>
 

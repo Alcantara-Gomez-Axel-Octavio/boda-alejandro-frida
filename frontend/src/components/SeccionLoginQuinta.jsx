@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { KeyRound, Loader2, AlertCircle, ArrowRight, LogOut } from 'lucide-react';
 import { useFamilia } from '../context/FamiliaContext';
 
@@ -11,13 +11,33 @@ import quintaImg from '../assets/Quinta.jpg';
  * para evitar cualquier conflicto con el teclado virtual en iOS Safari y Android Chrome.
  */
 const SeccionLoginQuinta = ({ onLoginExitoso }) => {
-  const { familia, cargandoAccion, iniciarSesion, cerrarSesion } = useFamilia();
+  const {
+    familia,
+    cargandoAccion,
+    seleccionAsientosHabilitada,
+    avisoSesion,
+    limpiarAvisoSesion,
+    iniciarSesion,
+    cerrarSesion,
+  } = useFamilia();
   const [codigo, setCodigo] = useState('');
   const [error, setError] = useState('');
+  const seccionRef = useRef(null);
+
+  // Si la sesión se cerró sola (código cambiado, sesión vencida), llevamos a la
+  // familia directo al acceso, donde se le explica qué pasó
+  useEffect(() => {
+    if (avisoSesion && !familia) {
+      seccionRef.current?.scrollIntoView({ behavior: 'instant', block: 'end' });
+    }
+  }, [avisoSesion, familia]);
+
+  const mensajeError = error || avisoSesion;
 
   const manejarSubmit = async (e) => {
     e.preventDefault();
     setError('');
+    limpiarAvisoSesion();
 
     const limpio = codigo.trim();
     if (!limpio) {
@@ -36,6 +56,7 @@ const SeccionLoginQuinta = ({ onLoginExitoso }) => {
 
   return (
     <section
+      ref={seccionRef}
       id="acceso-familiar"
       aria-label="Acceso familiar con código de invitación"
       className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-stone-950"
@@ -68,7 +89,9 @@ const SeccionLoginQuinta = ({ onLoginExitoso }) => {
                 {familia.nombre_familia}
               </h2>
               <p className="text-xs text-white/80 font-light mt-1 mb-5">
-                Tu sesión familiar sigue activa para confirmar asistencia y elegir sillas.
+                {seleccionAsientosHabilitada
+                  ? 'Tu sesión familiar sigue activa para confirmar asistencia y elegir sillas.'
+                  : 'Tu sesión familiar sigue activa para confirmar asistencia.'}
               </p>
 
               <div className="space-y-2.5">
@@ -116,8 +139,9 @@ const SeccionLoginQuinta = ({ onLoginExitoso }) => {
                     onChange={(e) => {
                       setCodigo(e.target.value);
                       if (error) setError('');
+                      if (avisoSesion) limpiarAvisoSesion();
                     }}
-                    placeholder="Ej. ALCG-112882"
+                    placeholder="Código de tu invitación"
                     autoComplete="off"
                     autoCorrect="off"
                     spellCheck={false}
@@ -125,13 +149,13 @@ const SeccionLoginQuinta = ({ onLoginExitoso }) => {
                   />
                 </div>
 
-                {error && (
+                {mensajeError && (
                   <div
                     role="alert"
                     className="px-3 py-2 rounded-xl bg-red-950/60 border border-red-300/35 text-red-100 text-xs flex items-center gap-2"
                   >
                     <AlertCircle className="w-4 h-4 shrink-0 text-red-200" />
-                    <span>{error}</span>
+                    <span>{mensajeError}</span>
                   </div>
                 )}
 

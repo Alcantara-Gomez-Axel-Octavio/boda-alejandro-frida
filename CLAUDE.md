@@ -10,7 +10,8 @@ Aplicación web **Full-Stack** de invitación digital, confirmación de asistenc
 
 - **Novios**: **Alejandro y Frida** *(nota importante: usar siempre "Frida", su primer nombre, no "Sofía" ni "Dani")*.
 - **Fecha de la boda**: **30 de enero de 2027** (`2027-01-30T16:00:00-06:00`).
-- **Fecha límite de confirmación y cambios de asiento**: **10 de enero de 2027** (`2027-01-10T23:59:59-06:00`).
+- **Fecha límite de confirmación (fase 1)**: **20 de diciembre de 2026** (`2026-12-20T23:59:59-06:00`), confirmada por los novios el 12-dic-2026.
+- **Horarios**: misa a las **4:00 p.m.** en el Templo Expiatorio (los invitados deben llegar a las **3:50 p.m.**); recepción en Quinta Los Capulines a las **7:50 p.m.**
 - **Enfoque de diseño**: **100% Mobile-First** (priorizando fluidez en iOS Safari y Android Chrome) con recorrido fotográfico inmersivo a pantalla completa (`100dvh`) y un panel familiar editorial cálido tras iniciar sesión.
 
 ---
@@ -51,7 +52,10 @@ Boda-Dani/
     ├── package.json                 # React 19, Tailwind v4, Framer Motion 12, lucide-react, react-router-dom 7
     ├── public/
     │   ├── fotos/                   # Placeholders heredados de Etapa 1 (ya reemplazados por src/assets/)
-    │   └── sobre.glb / sobre2.glb   # Modelo 3D heredado usado en la ruta secundaria /reserva
+    │   ├── sobre2.glb               # Modelo 3D heredado usado en la ruta secundaria /reserva
+    │   ├── favicon.svg + *.png      # Ícono de anillo (pestaña, iPhone, Android) + site.webmanifest
+    │   ├── og-imagen.jpg            # Vista previa al compartir el enlace (1200×630)
+    │   └── .htaccess                # Rutas de la SPA en Apache/Plesk
     └── src/
         ├── App.jsx                  # Router: `/` (sin Navbar, inmersivo) y `/reserva` (con Navbar)
         ├── index.css                # Tailwind v4 @theme (--font-script, paleta editorial, .gpu-layer)
@@ -92,7 +96,7 @@ Boda-Dani/
   - `UNIQUE KEY uk_mesa_silla (mesa_id, numero_silla)`: impide doble reserva de una misma silla en la misma mesa (MySQL permite múltiples `NULL`).
   - `CHECK (numero_silla IS NULL OR (numero_silla >= 1 AND numero_silla <= 10))`.
   - **Trigger `trg_invitados_liberar_silla`** (`BEFORE UPDATE`): si `asistira <> 'confirmado'`, fuerza automáticamente `mesa_id = NULL` y `numero_silla = NULL`.
-- **Semilla en `database.sql`**: 8 mesas × 10 sillas (80 lugares) y 5 familias de prueba (`ALCANTARA27`, `ELIZONDO27`, `VILLASENOR27`, `MONTEJO27`, `BODA2027`). *(Nota: en su MySQL local el usuario también tiene códigos reales propios como `Ale-1111` o `ALCG-112882`; el backend compara `UPPER(TRIM(codigo_acceso)) = UPPER(?)`).*
+- **Semilla en `database.sql`**: 8 mesas × 10 sillas (80 lugares) y 5 familias de prueba (`ALCANTARA27`, `ELIZONDO27`, `VILLASENOR27`, `MONTEJO27`, `BODA2027`). *(Nota: la base real ya no tiene esa semilla: tiene las 65 invitaciones reales (ver §7). Los códigos de prueba `Ale-1111` y `ALCG-112882` se borraron el 12-dic-2026. Los códigos reales tienen el formato `APELLIDO-XXXXXX` (6 caracteres sin I/L/O/0/1). El backend compara `UPPER(TRIM(codigo_acceso)) = UPPER(?)`).*
 
 ---
 
@@ -100,16 +104,31 @@ Boda-Dani/
 
 - **Stack**: Node.js (CommonJS), Express 5, `mysql2/promise`, `cors`, `dotenv`, `nodemon`.
 - **Puerto**: `3000` (configurable en `PORT`).
-- **Variable de fecha límite**: `FECHA_LIMITE_CONFIRMACION` (default `'2027-01-10T23:59:59-06:00'`).
+- **Variable de fecha límite**: `FECHA_LIMITE_CONFIRMACION` (default `'2026-12-20T23:59:59-06:00'`). El panel muestra esta fecha formateada (ya no está escrita a mano en el frontend). Si se cambia, actualizar también `FECHA_LIMITE_DEFAULT` en `FamiliaContext.jsx` (valor inicial antes de que responda el backend).
+- **Fase de asientos**: `SELECCION_ASIENTOS_HABILITADA` (default `false`). **Fase 1 (actual): las familias solo confirman asistencia**; `GET /api/mesas` y `POST /api/invitados/:id/asiento` responden `403` y el frontend oculta mapa de mesas, botones de silla y contador "con silla". En la fase 2 (los novios definen lugares) poner `true` y reiniciar.
+- **Seguridad (autenticación por familia)**:
+  - El **código de acceso** solo se usa en el login, con límite en memoria de **10 intentos fallidos por IP cada 15 min** (`429`). Las IPv6 se agrupan por `/64`. El intento se aparta *antes* de consultar la base, así que una ráfaga en paralelo no puede probar más de 10; un login correcto lo devuelve.
+  - El login entrega un **token de sesión** `"<familia_id>.<HMAC-SHA256>"` firmado con `SESION_SECRETO` y ligado al código vigente (si se cambia el código de una familia en la base, sus sesiones abiertas dejan de servir). El frontend lo guarda en `localStorage` (`boda_editorial_familia_token_v1`) y lo manda como `Authorization: Bearer <token>`.
+  - Los endpoints protegidos **no** aplican el límite por IP (el token no se puede adivinar), así que una familia que ya entró nunca queda bloqueada por errores de otros en su misma red. El código en crudo **no** sirve como sesión.
+  - Cada endpoint solo deja ver/modificar a la familia del token (`invitados.familia_id` debe coincidir; si no, `404`). Ante `401` el frontend cierra la sesión y muestra el aviso en la pantalla de acceso.
+  - Errores no controlados (JSON mal formado, etc.) responden JSON sin stack trace.
+- **Variables de entorno de seguridad/despliegue** (ver `backend/.env.example`):
+  - `SESION_SECRETO` (64 caracteres aleatorios; si falta se usa uno temporal y las sesiones se cierran en cada reinicio; si se cambia, todas las familias vuelven a ingresar su código).
+  - `CORS_ORIGIN` (dominios permitidos).
+  - `TRUST_PROXY` (**obligatorio detrás de un proxy**: `loopback` si Nginx/Plesk está en el mismo servidor, `1` en Render/Railway; `true` se interpreta como `1` y un valor inválido se ignora con aviso).
+  - `HOST=127.0.0.1` (para que el backend no quede expuesto directo cuando hay Nginx delante).
+  - Producción **solo por HTTPS**.
 
 | Método | Ruta | Descripción y reglas |
 | :--- | :--- | :--- |
-| `GET` | `/api/test` | Healthcheck + devuelve `fecha_limite` y `confirmacion_cerrada`. |
-| `POST` | `/api/auth/login` *(alias `/api/login-familia`)* | Acepta `{ codigo_acceso }` (también `password`, `clave` o `codigo`). Devuelve `{ familia: { ..., invitados: [...] }, fecha_limite, confirmacion_cerrada }`. |
-| `GET` | `/api/familia/:id` | Refresca los datos de la familia y todos sus `invitados` con `LEFT JOIN mesas`. |
-| `PATCH` | `/api/invitados/:id/asistencia` | Recibe `{ asistira: 'confirmado' \| 'declinado' \| 'pendiente' }` (o booleano). Bloquea con `403` si venció la fecha límite. Si declina o vuelve a pendiente, limpia `mesa_id` y `numero_silla` a `NULL`. |
-| `GET` | `/api/mesas` | Devuelve las 8 mesas con `lugares_ocupados`, `lugares_libres` y el arreglo `sillas[1..10]` indicando `ocupada` y datos del ocupante (`id`, `nombre_completo`, `familia_id`, `nombre_familia`). |
-| `POST` | `/api/invitados/:id/asiento` | Recibe `{ mesa_id, numero_silla }` (o `null, null` para liberar silla). Dentro de una **transacción SQL (`FOR UPDATE`)** valida fecha límite, que el invitado esté `'confirmado'`, capacidad de la mesa y que la silla no esté ocupada (`409 Conflict` si ya fue tomada). |
+| `GET` | `/api/test` | Healthcheck + devuelve `fecha_limite`, `confirmacion_cerrada` y `seleccion_asientos_habilitada`. |
+| `POST` | `/api/auth/login` *(alias `/api/login-familia`)* | Acepta `{ codigo_acceso }` (también `password`, `clave` o `codigo`). Devuelve `{ token, familia: { ..., invitados: [...] }, fecha_limite, confirmacion_cerrada, seleccion_asientos_habilitada }`. Límite de intentos fallidos (`429`). |
+| `GET` | `/api/familia/actual` 🔒 | Refresca los datos de la familia autenticada y sus `invitados` con `LEFT JOIN mesas`. (`/api/familia/:id` 🔒 se conserva, pero solo responde si `:id` es la propia familia.) |
+| `PATCH` | `/api/invitados/:id/asistencia` 🔒 | Recibe `{ asistira: 'confirmado' \| 'declinado' \| 'pendiente' }` (o booleano). Solo integrantes de la familia autenticada. Bloquea con `403` si venció la fecha límite. Si declina o vuelve a pendiente, limpia `mesa_id` y `numero_silla` a `NULL`. |
+| `GET` | `/api/mesas` 🔒 | *(Solo fase 2.)* Devuelve las mesas con `lugares_ocupados`, `lugares_libres` y el arreglo `sillas[1..10]` indicando `ocupada` y datos del ocupante (`id`, `nombre_completo`, `familia_id`, `nombre_familia`). |
+| `POST` | `/api/invitados/:id/asiento` 🔒 | *(Solo fase 2.)* Recibe `{ mesa_id, numero_silla }` (o `null, null` para liberar silla). Solo integrantes de la familia autenticada. Dentro de una **transacción SQL (`FOR UPDATE`)** valida fecha límite, que el invitado esté `'confirmado'`, capacidad de la mesa y que la silla no esté ocupada (`409 Conflict` si ya fue tomada). |
+
+🔒 = requiere `Authorization: Bearer <token de sesión>` válido (`401` si falta, es inválido o el código de la familia cambió).
 
 ---
 
@@ -128,10 +147,10 @@ Cuando el usuario no está dentro del panel familiar, ve dos bloques consecutivo
      - Contador regresivo al **30 de enero de 2027** estilo *Liquid Glass* (`bg-white/15 backdrop-blur-md border border-white/35`) en `bottom-8 left-6` entrando de derecha a izquierda (`x: 45 → 0`).
    - **Sección 3 (`Tercera.jpg`, scroll `~58%–72%`)**:
      - Centro 100% libre para las manos y el anillo.
-     - Título `"Ubicaciones"` arriba izquierda en blanco.
+     - Título `"Ubicaciones y Padrinos"` (2 líneas, script) arriba izquierda en blanco y, debajo, **Padrinos de Velación** (`PADRINOS_VELACION`): *Emma Carolina Allende Covarrubias* y *Luis Morett Ascencio* (pastilla compacta de cristal ahumado `bg-stone-900/45 backdrop-blur-sm` en el borde superior izquierdo, porque ahí la foto tiene bokeh claro; se oculta con `[@media(max-height:480px)]:hidden` en teléfonos en horizontal).
      - Dos tarjetas compactas en cristal ahumado (`bg-stone-900/55 backdrop-blur-md border-white/25`) abajo (`grid-cols-2 gap-3`):
-       - **Ceremonia**: enlace completo `<a>` a Google Maps (*Templo Expiatorio del Santísimo Sacramento, Guadalajara*), miniatura `Templo.jpg` (`h-20`), píldora `"Ver mapa"` con `MapPin` + `ArrowUpRight`.
-       - **Recepción**: placeholder estilizado listo para pegar imagen, horario y URL en `RECEPCION_CONFIG`.
+       - **Ceremonia (confirmada)**: enlace completo `<a>` a Google Maps (*Templo Expiatorio del Santísimo Sacramento, Guadalajara*), miniatura `Templo.jpg` (`h-20`), píldora `"Ver mapa"` con `MapPin` + `ArrowUpRight`; horario `"Misa 4:00 p.m."` y una segunda línea `"Llegada 3:50 p.m."` (`CEREMONIA_CONFIG.llegada`).
+       - **Recepción (confirmada)**: *Quinta Los Capulines* (Terraza/Salón para eventos, Hidalgo 503, 45200 Tesistán, Jal.), enlace `https://maps.app.goo.gl/h77i2KoHkpf5T6V46`, horario `"7:50 p.m."`; sin miniatura (`imagen: null` muestra íconos sobre degradado).
    - **Sección 4 (`Cuarta.jpg`, scroll `~88%–100%`)**:
      - Centro 100% libre para la novia y el caballo.
      - Título `"Código de Vestimenta"` arriba derecha en `#1C1917`.
@@ -145,10 +164,10 @@ Cuando el usuario no está dentro del panel familiar, ve dos bloques consecutivo
 ### 6.2 Panel Familiar Post-Login (`PanelFamiliarMovil.jsx` + `DiagramaMesaRadial.jsx`)
 
 - Sesión administrada por `FamiliaContext.jsx` (persistida en `localStorage` bajo `boda_editorial_familia_sesion_v1`).
-- `VITE_API_URL` permite configurar la URL del backend en producción (por defecto `http://localhost:3000/api`).
+- `VITE_API_URL` permite configurar la URL del backend (por defecto `http://localhost:3000/api` en desarrollo y `/api` del mismo dominio en producción).
 - Incluye:
   - Barra sticky con **"Volver a las fotos"** (conserva sesión) y **"Cerrar sesión"**.
-  - Cuenta regresiva hacia la fecha límite (`10 de enero de 2027`) con bloqueo automático en modo solo lectura si vence.
+  - Cuenta regresiva hacia la fecha límite (`20 de diciembre de 2026`, la manda el backend) con bloqueo automático en modo solo lectura si vence.
   - Lista de integrantes con botones táctiles (`min-h-[44px]`) **`Asistiré`** / **`No asistiré`**.
   - Cuadrícula de 8 mesas + **diagrama radial interactivo de 10 sillas** (`w-[312px]` en móvil, sillas de `58px`) diferenciando sillas libres, ocupadas por tu familia (bronce `#B89152`) y ocupadas por otros invitados (mostrando quién ocupa cada lugar).
 
@@ -162,9 +181,16 @@ Cuando el usuario no está dentro del panel familiar, ve dos bloques consecutivo
 
 ## 7. Pendientes Conocidos / Próximos Pasos Sugeridos
 
-1. **Datos finales de ubicaciones** en `frontend/src/components/HeroTransicionMovil.jsx`:
-   - Actualizar `CEREMONIA_CONFIG.horario` (actualmente `'Por confirmar'`).
-   - Completar `RECEPCION_CONFIG` (`lugar`, `horario`, `mapaUrl` e `imagen`) cuando se confirme el salón/hacienda.
-2. **Optimización de peso de fotografías**: Las 5 fotos en `frontend/src/assets/` pesan entre 4.5 MB y 10 MB cada una (JPEG originales sin comprimir). Conviene comprimirlas o generar versiones WebP/JPEG optimizadas (~300–600 KB c/u) antes del despliegue público para que carguen rápido con datos móviles (4G/5G).
-3. **Limpieza opcional de archivos heredados**: `frontend/src/config/fotosBoda.js`, `frontend/public/fotos/`, `frontend/src/pages/Reserva.jsx`, `frontend/src/components/Sobre3D.jsx` y `frontend/src/components/SeccionRSVP.jsx` son de la iteración previa; se conservaron intactos pero ya no se usan en `/` (pueden depurarse cuando el usuario decida).
-4. **Despliegue a producción**: Configurar `VITE_API_URL` en el frontend (ej. Vercel/Netlify) y desplegar backend + MySQL (ej. Railway/Render/VPS).
+1. **Miniatura del salón** (opcional) en `RECEPCION_CONFIG.imagen` de `frontend/src/components/HeroTransicionMovil.jsx`. Los horarios ya están (`CEREMONIA_CONFIG.horario` / `.llegada`, `RECEPCION_CONFIG.horario`).
+2. **Invitados reales cargados (12-dic-2026)**: 65 familias / 146 invitados de la fase 1 se cargaron en `axel_db` desde el Excel de los novios con un generador que vive FUERA del repo (`../carga_invitados/`, junto con los códigos de acceso; `familias_y_codigos.csv` se exporta desde la base con `exportar_codigos.js`). **No volver a ejecutar `database.sql` completo**: hace `DROP TABLE` y borraría todas las familias y confirmaciones; cualquier cambio de esquema debe ir como `ALTER TABLE` en un script aparte, con respaldo previo.
+3. **Fotografías optimizadas (12-dic-2026)**: las de `frontend/src/assets/` se comprimieron a 2400 px de lado mayor, JPEG calidad 82 (~290–690 KB c/u; antes 4.5–10 MB). Los originales están FUERA del repo en `../fotos_originales/`. Si se cambia una foto, volver a comprimirla igual antes de subirla.
+4. **Limpieza opcional de archivos heredados**: `frontend/src/config/fotosBoda.js`, `frontend/public/fotos/`, `frontend/src/pages/Reserva.jsx`, `frontend/src/components/Sobre3D.jsx` y `frontend/src/components/SeccionRSVP.jsx` son de la iteración previa; se conservaron intactos pero ya no se usan en `/` (pueden depurarse cuando el usuario decida).
+5. **Despliegue a producción**:
+   - **Frontend** (`npm run build` → carpeta `dist/`):
+     - `VITE_SITE_URL=https://<dominio>` al compilar: sin él, la vista previa de WhatsApp sale sin imagen.
+     - `VITE_API_URL` solo si la API está en otro dominio. Si no se define, en producción usa `/api` del mismo dominio.
+     - `public/.htaccess` resuelve las rutas de la SPA en Apache/Plesk.
+   - **Íconos**: anillo en `public/favicon.svg` + PNG (`apple-touch-icon.png`, `icon-192/512.png`, `favicon-32.png`), `site.webmanifest` y `og-imagen.jpg` (1200×630, recorte de `Tercera.jpg`). `index.html` lleva `noindex` (invitación privada).
+   - **`/reserva`** (heredada, three.js) se carga con `React.lazy`: no pesa en la invitación principal. Cualquier otra ruta redirige a `/`.
+   - **Backend** (`npm start`): `NODE_ENV=production`, `SESION_SECRETO` (obligatorio; con uno de ejemplo o corto el backend no arranca), `CORS_ORIGIN`, `TRUST_PROXY` (+ `HOST=127.0.0.1` si hay Nginx en el mismo servidor), `FECHA_LIMITE_CONFIRMACION` y HTTPS en sitio y API.
+6. **Fase 2 (asientos)**: al encender `SELECCION_ASIENTOS_HABILITADA`, `GET /api/mesas` muestra a cualquier familia el nombre y la familia de todos los invitados que ya tienen silla, y el `409` dice quién ocupa una silla. Es así por diseño, pero conviene confirmarlo con los novios antes de encenderla. Además solo hay 8 mesas (80 lugares) para 146 invitados.

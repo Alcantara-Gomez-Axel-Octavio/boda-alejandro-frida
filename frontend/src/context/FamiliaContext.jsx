@@ -1,89 +1,176 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 
-const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:3000/api';
+// En producción, si no se define VITE_API_URL, se usa /api del mismo dominio
+// (backend detrás del mismo Nginx/Plesk). En desarrollo, el backend local.
+const API_BASE_URL =
+  import.meta.env.VITE_API_URL ||
+  (import.meta.env.DEV ? 'http://localhost:3000/api' : '/api');
 const STORAGE_KEY = 'boda_editorial_familia_sesion_v1';
+const STORAGE_KEY_TOKEN = 'boda_editorial_familia_token_v1';
 
-// Fecha límite por defecto: 10 de enero de 2027 a las 23:59:59 CST
-export const FECHA_LIMITE_DEFAULT = '2027-01-10T23:59:59-06:00';
+// Fecha límite por defecto: 20 de diciembre de 2026 a las 23:59:59 CST
+// (el backend manda la real en FECHA_LIMITE_CONFIRMACION; si se cambia allá,
+// conviene actualizarla también aquí para que no parpadee al cargar)
+export const FECHA_LIMITE_DEFAULT = '2026-12-20T23:59:59-06:00';
+
+const AVISO_SESION_EXPIRADA =
+  'Tu sesión expiró. Vuelve a ingresar el código de tu invitación.';
 
 const FamiliaContext = createContext(null);
 
+// Una sesión guardada solo sirve si trae su token (las de versiones anteriores
+// no lo tienen y se descartan: la familia vuelve a ingresar su código)
+function leerSesionGuardada() {
+  try {
+    const token = localStorage.getItem(STORAGE_KEY_TOKEN) || '';
+    const guardado = localStorage.getItem(STORAGE_KEY);
+    const familia = guardado ? JSON.parse(guardado) : null;
+    if (token && familia?.id) return { familia, token };
+  } catch {
+    // Ignorar errores de almacenamiento
+  }
+  return { familia: null, token: '' };
+}
+
+async function leerJson(resp) {
+  try {
+    return await resp.json();
+  } catch {
+    return {};
+  }
+}
+
 export function FamiliaProvider({ children }) {
-  const [familia, setFamilia] = useState(() => {
-    try {
-      const guardado = localStorage.getItem(STORAGE_KEY);
-      return guardado ? JSON.parse(guardado) : null;
-    } catch {
-      return null;
-    }
-  });
+  const [sesionInicial] = useState(leerSesionGuardada);
+  const [familia, setFamilia] = useState(sesionInicial.familia);
 
   const [fechaLimite, setFechaLimite] = useState(FECHA_LIMITE_DEFAULT);
   const [confirmacionCerradaServer, setConfirmacionCerradaServer] = useState(false);
+  // Fase 1: apagado. El backend indica si ya se pueden elegir lugares (fase 2).
+  const [seleccionAsientosHabilitada, setSeleccionAsientosHabilitada] = useState(false);
   const [mesas, setMesas] = useState([]);
   const [cargandoMesas, setCargandoMesas] = useState(false);
   const [cargandoAccion, setCargandoAccion] = useState(false);
+  // Mensaje para la pantalla de acceso cuando la sesión se cerró sola
+  const [avisoSesion, setAvisoSesion] = useState(null);
 
-  // Persistir sesión familiar en localStorage
+  // Token de sesión que entrega el login: se manda en cada petición
+  // ("Authorization: Bearer") para que el backend solo muestre/modifique a esa familia.
+  const tokenRef = useRef(sesionInicial.token);
+
+  const encabezadosAuth = (extra = {}, token = tokenRef.current) => ({
+    ...extra,
+    Authorization: `Bearer ${token}`,
+  });
+
+  // Una respuesta lenta de una sesión que ya se cerró (o cambió de familia) se ignora
+  const sigueSiendoLaSesion = (token) => Boolean(token) && tokenRef.current === token;
+
+  const aplicarConfiguracion = (data) => {
+    if (!data) return;
+    if (data.fecha_limite) setFechaLimite(data.fecha_limite);
+    if (typeof data.confirmacion_cerrada === 'boolean') {
+      setConfirmacionCerradaServer(data.confirmacion_cerrada);
+    }
+    if (typeof data.seleccion_asientos_habilitada === 'boolean') {
+      setSeleccionAsientosHabilitada(data.seleccion_asientos_habilitada);
+    }
+  };
+
+  // La sesión dejó de ser válida (código cambiado, backend con otro secreto...):
+  // se cierra y se avisa en la pantalla de acceso.
+  const expirarSesion = useCallback((mensaje) => {
+    tokenRef.current = '';
+    setFamilia(null);
+    setMesas([]);
+    setAvisoSesion(mensaje || AVISO_SESION_EXPIRADA);
+  }, []);
+
+  const limpiarAvisoSesion = useCallback(() => setAvisoSesion(null), []);
+
+  // Persistir sesión familiar (datos + token) en localStorage
   useEffect(() => {
     try {
-      if (familia) {
+      if (familia && tokenRef.current) {
         localStorage.setItem(STORAGE_KEY, JSON.stringify(familia));
+        localStorage.setItem(STORAGE_KEY_TOKEN, tokenRef.current);
       } else {
         localStorage.removeItem(STORAGE_KEY);
+        localStorage.removeItem(STORAGE_KEY_TOKEN);
       }
     } catch {
       // Ignorar errores de almacenamiento
     }
   }, [familia]);
 
-  // Obtener todas las mesas y el estado de sus 10 sillas
-  const cargarMesas = useCallback(async () => {
+  // Obtener todas las mesas y el estado de sus 10 sillas (solo en la fase de asientos)
+  const cargarMesas = useCallback(async (forzar = false) => {
+    // (forzar === true y no solo "truthy": los onClick pasan el evento como argumento)
+    if (forzar !== true && !seleccionAsientosHabilitada) return;
+    const token = tokenRef.current;
+    if (!token) return;
     setCargandoMesas(true);
     try {
-      const resp = await fetch(`${API_BASE_URL}/mesas`);
+      const resp = await fetch(`${API_BASE_URL}/mesas`, { headers: encabezadosAuth({}, token) });
+      if (!sigueSiendoLaSesion(token)) return;
       if (resp.ok) {
         const data = await resp.json();
         setMesas(data.mesas || []);
+      } else if (resp.status === 401) {
+        const data = await leerJson(resp);
+        expirarSesion(data.mensaje);
       }
     } catch (error) {
       console.error('Error al cargar mesas:', error);
     } finally {
       setCargandoMesas(false);
     }
-  }, []);
+  }, [seleccionAsientosHabilitada, expirarSesion]);
 
-  // Sincronizar datos actualizados de la familia desde GET /api/familia/:id
-  const recargarFamilia = useCallback(async (idEspecifico) => {
-    const idObjetivo = idEspecifico || familia?.id;
-    if (!idObjetivo) return null;
+  // Sincronizar datos actualizados de la familia autenticada (GET /api/familia/actual)
+  const recargarFamilia = useCallback(async () => {
+    const token = tokenRef.current;
+    if (!token) return null;
 
     try {
-      const resp = await fetch(`${API_BASE_URL}/familia/${idObjetivo}`);
+      const resp = await fetch(`${API_BASE_URL}/familia/actual`, {
+        headers: encabezadosAuth({}, token),
+      });
+      if (!sigueSiendoLaSesion(token)) return null;
       if (resp.ok) {
         const data = await resp.json();
         setFamilia(data.familia);
-        if (data.fecha_limite) setFechaLimite(data.fecha_limite);
-        if (typeof data.confirmacion_cerrada === 'boolean') {
-          setConfirmacionCerradaServer(data.confirmacion_cerrada);
-        }
+        aplicarConfiguracion(data);
         return data.familia;
-      } else if (resp.status === 404) {
-        setFamilia(null);
+      } else if (resp.status === 401 || resp.status === 404) {
+        const data = await leerJson(resp);
+        expirarSesion(resp.status === 401 ? data.mensaje : null);
       }
     } catch (error) {
       console.error('Error al recargar datos de la familia:', error);
     }
     return null;
-  }, [familia?.id]);
+  }, [expirarSesion]);
 
-  // Al iniciar la app, si hay sesión previa, refrescamos familia y mesas
+  // Al iniciar la app: configuración pública (fecha límite y fase de asientos) y,
+  // si hay sesión previa, los datos actualizados de la familia
   useEffect(() => {
+    fetch(`${API_BASE_URL}/test`)
+      .then((resp) => (resp.ok ? resp.json() : null))
+      .then(aplicarConfiguracion)
+      .catch(() => {});
     if (familia?.id) {
-      recargarFamilia(familia.id);
-      cargarMesas();
+      recargarFamilia();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Cuando la fase de asientos esté habilitada, cargamos las mesas
+  useEffect(() => {
+    if (seleccionAsientosHabilitada && familia?.id) {
+      cargarMesas(true);
+    }
+  }, [seleccionAsientosHabilitada, familia?.id, cargarMesas]);
 
   // POST /api/auth/login
   const iniciarSesion = async (codigoAcceso) => {
@@ -95,7 +182,7 @@ export function FamiliaProvider({ children }) {
         body: JSON.stringify({ codigo_acceso: codigoAcceso }),
       });
 
-      const data = await resp.json();
+      const data = await leerJson(resp);
 
       if (!resp.ok) {
         return {
@@ -104,13 +191,19 @@ export function FamiliaProvider({ children }) {
         };
       }
 
-      setFamilia(data.familia);
-      if (data.fecha_limite) setFechaLimite(data.fecha_limite);
-      if (typeof data.confirmacion_cerrada === 'boolean') {
-        setConfirmacionCerradaServer(data.confirmacion_cerrada);
+      if (!data.token || !data.familia) {
+        // Backend de una versión anterior (sin sesiones): hay que reiniciarlo
+        return {
+          ok: false,
+          mensaje: 'No se pudo iniciar la sesión. Intenta de nuevo en unos minutos.',
+        };
       }
 
-      await cargarMesas();
+      // El token queda disponible de inmediato para las siguientes peticiones
+      tokenRef.current = data.token;
+      setAvisoSesion(null);
+      setFamilia(data.familia);
+      aplicarConfiguracion(data);
 
       return {
         ok: true,
@@ -122,7 +215,7 @@ export function FamiliaProvider({ children }) {
       return {
         ok: false,
         mensaje:
-          'No se pudo conectar con el servidor (http://localhost:3000). Verifica que el backend esté en ejecución.',
+          'No se pudo conectar con el servidor. Revisa tu conexión e intenta de nuevo en unos minutos.',
       };
     } finally {
       setCargandoAccion(false);
@@ -132,14 +225,23 @@ export function FamiliaProvider({ children }) {
   // PATCH /api/invitados/:id/asistencia
   const actualizarAsistencia = async (invitadoId, asistira) => {
     setCargandoAccion(true);
+    const token = tokenRef.current;
     try {
       const resp = await fetch(`${API_BASE_URL}/invitados/${invitadoId}/asistencia`, {
         method: 'PATCH',
-        headers: { 'Content-Type': 'application/json' },
+        headers: encabezadosAuth({ 'Content-Type': 'application/json' }, token),
         body: JSON.stringify({ asistira }),
       });
 
-      const data = await resp.json();
+      const data = await leerJson(resp);
+
+      if (!sigueSiendoLaSesion(token)) {
+        return { ok: false, mensaje: 'La sesión cambió. Vuelve a intentarlo.' };
+      }
+
+      if (resp.status === 401) {
+        expirarSesion(data.mensaje);
+      }
 
       if (!resp.ok) {
         return {
@@ -180,17 +282,26 @@ export function FamiliaProvider({ children }) {
   // POST /api/invitados/:id/asiento
   const asignarAsiento = async (invitadoId, mesaId, numeroSilla) => {
     setCargandoAccion(true);
+    const token = tokenRef.current;
     try {
       const resp = await fetch(`${API_BASE_URL}/invitados/${invitadoId}/asiento`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: encabezadosAuth({ 'Content-Type': 'application/json' }, token),
         body: JSON.stringify({
           mesa_id: mesaId,
           numero_silla: numeroSilla,
         }),
       });
 
-      const data = await resp.json();
+      const data = await leerJson(resp);
+
+      if (!sigueSiendoLaSesion(token)) {
+        return { ok: false, mensaje: 'La sesión cambió. Vuelve a intentarlo.' };
+      }
+
+      if (resp.status === 401) {
+        expirarSesion(data.mensaje);
+      }
 
       if (!resp.ok) {
         return {
@@ -228,8 +339,16 @@ export function FamiliaProvider({ children }) {
   };
 
   const cerrarSesion = () => {
+    tokenRef.current = '';
+    setAvisoSesion(null);
     setFamilia(null);
-    localStorage.removeItem(STORAGE_KEY);
+    setMesas([]);
+    try {
+      localStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY_TOKEN);
+    } catch {
+      // Ignorar errores de almacenamiento
+    }
   };
 
   return (
@@ -238,9 +357,12 @@ export function FamiliaProvider({ children }) {
         familia,
         fechaLimite,
         confirmacionCerradaServer,
-        mesas,
+        seleccionAsientosHabilitada,
+        mesas: seleccionAsientosHabilitada ? mesas : [],
         cargandoMesas,
         cargandoAccion,
+        avisoSesion,
+        limpiarAvisoSesion,
         iniciarSesion,
         recargarFamilia,
         cargarMesas,

@@ -14,30 +14,28 @@ import {
 } from 'lucide-react';
 import { useFamilia } from '../context/FamiliaContext';
 import { useCountdown } from '../hooks/useCountdown';
+import { formatearFechaLimite } from '../utils/fechas';
 import DiagramaMesaRadial from './DiagramaMesaRadial';
-
-const CODIGOS_DEMO = [
-  { codigo: 'ALCANTARA27', etiqueta: 'Familia Alcántara (5)' },
-  { codigo: 'ELIZONDO27', etiqueta: 'Familia Elizondo (4)' },
-  { codigo: 'VILLASENOR27', etiqueta: 'Familia Villaseñor (3)' },
-  { codigo: 'MONTEJO27', etiqueta: 'Familia Montejo (4)' },
-  { codigo: 'BODA2027', etiqueta: 'Familia Santibáñez (2)' },
-];
 
 const SeccionRSVP = () => {
   const {
     familia,
     fechaLimite,
     confirmacionCerradaServer,
+    seleccionAsientosHabilitada,
     mesas,
     cargandoMesas,
     cargandoAccion,
     iniciarSesion,
+    avisoSesion,
+    limpiarAvisoSesion,
     cargarMesas,
     actualizarAsistencia,
     asignarAsiento,
     cerrarSesion,
   } = useFamilia();
+  // Fase 1 (solo confirmar asistencia): se ocultan todas las menciones de sillas
+  const conAsientos = seleccionAsientosHabilitada;
 
   const [codigoInput, setCodigoInput] = useState('');
   const [errorLogin, setErrorLogin] = useState('');
@@ -45,14 +43,17 @@ const SeccionRSVP = () => {
   const [invitadoEnMapaId, setInvitadoEnMapaId] = useState(null);
   const [invitadoCargandoId, setInvitadoCargandoId] = useState(null);
 
-  // Cuenta regresiva límite de confirmación (10 de enero de 2027)
+  // Cuenta regresiva límite de confirmación (sale del backend)
   const contadorLimite = useCountdown(fechaLimite);
   const bloqueadoPorFecha =
     contadorLimite.vencido || Boolean(confirmacionCerradaServer);
+  const fechaLimiteTexto = formatearFechaLimite(fechaLimite);
+  const mensajeErrorLogin = errorLogin || avisoSesion;
 
   const manejarSubmitLogin = async (e) => {
     e.preventDefault();
     setErrorLogin('');
+    limpiarAvisoSesion();
 
     if (!codigoInput.trim()) {
       setErrorLogin('Ingresa el código de invitación de tu familia.');
@@ -81,7 +82,7 @@ const SeccionRSVP = () => {
         tipo: nuevoEstado === 'confirmado' ? 'exito' : 'info',
         texto: res.mensaje,
       });
-      if (nuevoEstado === 'confirmado') {
+      if (nuevoEstado === 'confirmado' && conAsientos) {
         setInvitadoEnMapaId(invitado.id);
       }
     } else {
@@ -120,16 +121,16 @@ const SeccionRSVP = () => {
         {/* ENCABEZADO GENERAL DE LA SECCIÓN RSVP */}
         <div className="text-center max-w-2xl mx-auto mb-12">
           <span className="text-[11px] uppercase tracking-[0.35em] text-[#9E7B42] font-semibold block mb-3">
-            R.S.V.P. · Recepción & Lugares
+            {conAsientos ? 'R.S.V.P. · Recepción & Lugares' : 'R.S.V.P. · Confirmación'}
           </span>
           <h2 className="text-4xl sm:text-5xl font-serif text-[#1C1512] tracking-tight">
-            Confirmación Familiar y Mesas
+            {conAsientos ? 'Confirmación Familiar y Mesas' : 'Confirmación Familiar'}
           </h2>
           <div className="w-16 h-[1px] bg-[#B89152] mx-auto my-5" />
           <p className="text-sm sm:text-base text-[#2A1E17]/80 leading-relaxed">
-            Hemos reservado lugares especiales para tu familia. Ingresa tu
-            código personal de invitación para confirmar la asistencia de cada
-            integrante y elegir sus sillas en nuestra recepción.
+            {conAsientos
+              ? 'Hemos reservado lugares especiales para tu familia. Ingresa tu código personal de invitación para confirmar la asistencia de cada integrante y elegir sus sillas en nuestra recepción.'
+              : 'Ingresa tu código personal de invitación para confirmar la asistencia de cada integrante de tu familia.'}
           </p>
         </div>
 
@@ -153,8 +154,9 @@ const SeccionRSVP = () => {
                 Ingresa tu Código Familiar
               </h3>
               <p className="text-xs sm:text-sm text-[#2A1E17]/70 mb-8">
-                Escribe la clave impresa en el pase de tu familia para
-                desbloquear tu panel de confirmación y mapa de mesas.
+                {conAsientos
+                  ? 'Escribe la clave impresa en el pase de tu familia para desbloquear tu panel de confirmación y mapa de mesas.'
+                  : 'Escribe la clave de tu invitación para desbloquear tu panel de confirmación.'}
               </p>
 
               <form onSubmit={manejarSubmitLogin} className="space-y-5">
@@ -169,17 +171,23 @@ const SeccionRSVP = () => {
                     id="input-codigo-familia"
                     type="text"
                     value={codigoInput}
-                    onChange={(e) => setCodigoInput(e.target.value.toUpperCase())}
-                    placeholder="EJ. ALCANTARA27"
+                    onChange={(e) => {
+                      setCodigoInput(e.target.value.toUpperCase());
+                      if (avisoSesion) limpiarAvisoSesion();
+                    }}
+                    placeholder="TU CÓDIGO"
                     autoComplete="off"
                     className="w-full px-4 py-4 bg-[#EFECE6] border border-[#D8D0C5] focus:border-[#B89152] focus:bg-[#F6F3EC] focus:outline-none text-center text-lg sm:text-xl tracking-[0.28em] uppercase font-medium text-[#1C1512] placeholder:text-[#2A1E17]/35 transition-colors"
                   />
                 </div>
 
-                {errorLogin && (
-                  <div className="p-3 bg-[#8E4A3B]/10 border border-[#8E4A3B]/40 text-[#8E4A3B] text-xs flex items-center justify-center gap-2">
+                {mensajeErrorLogin && (
+                  <div
+                    role="alert"
+                    className="p-3 bg-[#8E4A3B]/10 border border-[#8E4A3B]/40 text-[#8E4A3B] text-xs flex items-center justify-center gap-2"
+                  >
                     <AlertCircle className="w-4 h-4 shrink-0" />
-                    <span>{errorLogin}</span>
+                    <span>{mensajeErrorLogin}</span>
                   </div>
                 )}
 
@@ -194,30 +202,6 @@ const SeccionRSVP = () => {
                 </button>
               </form>
 
-              {/* Códigos semilla de prueba rápida para facilitar la evaluación */}
-              <div className="mt-8 pt-6 border-t border-[#D8D0C5] text-left">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-[#9E7B42] font-semibold mb-2.5 text-center">
-                  Familias de prueba disponibles (Clic para autocompletar):
-                </p>
-                <div className="flex flex-wrap justify-center gap-2">
-                  {CODIGOS_DEMO.map((item) => (
-                    <button
-                      key={item.codigo}
-                      type="button"
-                      onClick={() => {
-                        setCodigoInput(item.codigo);
-                        setErrorLogin('');
-                      }}
-                      className="px-2.5 py-1.5 text-[11px] bg-[#EFECE6] hover:bg-[#B89152]/20 border border-[#D8D0C5] hover:border-[#B89152] text-[#2A1E17] transition-colors cursor-pointer"
-                    >
-                      <strong className="font-mono text-[#1C1512]">
-                        {item.codigo}
-                      </strong>{' '}
-                      · {item.etiqueta}
-                    </button>
-                  ))}
-                </div>
-              </div>
             </div>
           </div>
         ) : (
@@ -254,22 +238,24 @@ const SeccionRSVP = () => {
               </div>
             </div>
 
-            {/* CUENTA REGRESIVA LÍMITE DE CONFIRMACIÓN (10 DE ENERO DE 2027) */}
+            {/* CUENTA REGRESIVA LÍMITE DE CONFIRMACIÓN (FECHA DEL BACKEND) */}
             <div className="my-8 bg-[#EFECE6] border border-[#D8D0C5] p-5 sm:p-6">
               <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-6">
                 <div className="max-w-xl">
                   <div className="inline-flex items-center gap-2 text-xs uppercase tracking-[0.22em] text-[#9E7B42] font-semibold mb-1">
                     <Clock className="w-4 h-4" />
-                    Fecha Límite de Confirmación y Selección de Sillas
+                    {conAsientos
+                      ? 'Fecha Límite de Confirmación y Selección de Sillas'
+                      : 'Fecha Límite de Confirmación'}
                   </div>
                   <p className="text-sm text-[#2A1E17]/85 leading-relaxed">
                     Tienes hasta el{' '}
                     <strong className="text-[#1C1512]">
-                      10 de enero de 2027
+                      {fechaLimiteTexto}
                     </strong>{' '}
-                    para confirmar o modificar la asistencia de tu familia y
-                    elegir sus lugares. Al finalizar este contador, el registro
-                    quedará en modo de solo lectura.
+                    para confirmar o modificar la asistencia de tu familia
+                    {conAsientos ? ' y elegir sus lugares' : ''}. Al finalizar
+                    este contador, el registro quedará en modo de solo lectura.
                   </p>
                 </div>
 
@@ -309,7 +295,11 @@ const SeccionRSVP = () => {
             </div>
 
             {/* RESUMEN DE INTEGRANTES */}
-            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-8">
+            <div
+              className={`grid grid-cols-2 gap-3 mb-8 ${
+                conAsientos ? 'sm:grid-cols-4' : 'sm:grid-cols-3'
+              }`}
+            >
               <div className="p-3.5 bg-[#EFECE6]/60 border border-[#D8D0C5]">
                 <span className="text-[10px] uppercase tracking-[0.2em] text-[#2A1E17]/65 block">
                   Pases Totales
@@ -326,14 +316,16 @@ const SeccionRSVP = () => {
                   {totalConfirmados} asistirán
                 </span>
               </div>
-              <div className="p-3.5 bg-[#B89152]/12 border border-[#B89152]/40">
-                <span className="text-[10px] uppercase tracking-[0.2em] text-[#9E7B42] block">
-                  Lugares Asignados
-                </span>
-                <span className="font-serif text-2xl font-semibold text-[#1C1512]">
-                  {totalConSilla} de {totalConfirmados} con silla
-                </span>
-              </div>
+              {conAsientos && (
+                <div className="p-3.5 bg-[#B89152]/12 border border-[#B89152]/40">
+                  <span className="text-[10px] uppercase tracking-[0.2em] text-[#9E7B42] block">
+                    Lugares Asignados
+                  </span>
+                  <span className="font-serif text-2xl font-semibold text-[#1C1512]">
+                    {totalConSilla} de {totalConfirmados} con silla
+                  </span>
+                </div>
+              )}
               <div className="p-3.5 bg-[#8E4A3B]/10 border border-[#8E4A3B]/30">
                 <span className="text-[10px] uppercase tracking-[0.2em] text-[#8E4A3B] block">
                   Declinados
@@ -425,9 +417,25 @@ const SeccionRSVP = () => {
                             )}
                           </div>
 
-                          {/* Estado de mesa y silla */}
+                          {/* Estado de mesa y silla (fase 1: solo asistencia) */}
                           <div className="mt-1.5 text-xs text-[#2A1E17]/75 flex flex-wrap items-center gap-3">
-                            {confirmado ? (
+                            {!conAsientos ? (
+                              <span
+                                className={
+                                  confirmado
+                                    ? 'text-[#5C6453]'
+                                    : declinado
+                                      ? 'text-[#8E4A3B]/80'
+                                      : ''
+                                }
+                              >
+                                {confirmado
+                                  ? '¡Te esperamos!'
+                                  : declinado
+                                    ? 'Lamentamos que no puedas acompañarnos.'
+                                    : 'Elige si asistirás.'}
+                              </span>
+                            ) : confirmado ? (
                               tieneSilla ? (
                                 <span className="inline-flex items-center gap-1.5 text-[#1C1512] font-medium">
                                   <Armchair className="w-3.5 h-3.5 text-[#B89152]" />
@@ -493,7 +501,7 @@ const SeccionRSVP = () => {
                           No asistiré
                         </button>
 
-                        {confirmado && !bloqueadoPorFecha && (
+                        {conAsientos && confirmado && !bloqueadoPorFecha && (
                           <button
                             type="button"
                             onClick={() => irASelectorDeSilla(invitado.id)}
@@ -510,18 +518,20 @@ const SeccionRSVP = () => {
               </div>
             </div>
 
-            {/* PASO 2: SELECTOR INTERACTIVO DE MESAS Y SILLAS (DIAGRAMA RADIAL) */}
-            <DiagramaMesaRadial
-              familia={familia}
-              mesas={mesas}
-              cargandoMesas={cargandoMesas}
-              cargandoAccion={cargandoAccion}
-              bloqueadoPorFecha={bloqueadoPorFecha}
-              invitadoPreseleccionadoId={invitadoEnMapaId}
-              onSeleccionarInvitado={setInvitadoEnMapaId}
-              onAsignarAsiento={asignarAsiento}
-              onRecargarMesas={cargarMesas}
-            />
+            {/* PASO 2: SELECTOR INTERACTIVO DE MESAS Y SILLAS (solo en la fase de asientos) */}
+            {seleccionAsientosHabilitada && (
+              <DiagramaMesaRadial
+                familia={familia}
+                mesas={mesas}
+                cargandoMesas={cargandoMesas}
+                cargandoAccion={cargandoAccion}
+                bloqueadoPorFecha={bloqueadoPorFecha}
+                invitadoPreseleccionadoId={invitadoEnMapaId}
+                onSeleccionarInvitado={setInvitadoEnMapaId}
+                onAsignarAsiento={asignarAsiento}
+                onRecargarMesas={cargarMesas}
+              />
+            )}
           </div>
         )}
       </div>
