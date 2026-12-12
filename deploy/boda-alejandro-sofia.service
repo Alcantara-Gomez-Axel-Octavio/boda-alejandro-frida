@@ -1,0 +1,33 @@
+# Backend (API) de la invitación de boda — alejandro-sofia.site
+# Instalar en /etc/systemd/system/boda-alejandro-sofia.service
+# Escucha solo en 127.0.0.1:3020 (HOST/PORT en backend/.env); nginx le pasa /api/.
+[Unit]
+Description=Invitacion boda Alejandro y Frida - API (alejandro-sofia.site)
+After=network-online.target docker.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=boda
+Group=boda
+WorkingDirectory=/opt/boda-alejandro-sofia/backend
+Environment=NODE_ENV=production
+ExecStart=/opt/plesk/node/24/bin/node index.js
+Restart=always
+RestartSec=5
+
+# Aislamiento: sin privilegios, sin escritura en disco, sin acceso a /home ni /root
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+RestrictSUIDSGID=true
+LockPersonality=true
+CapabilityBoundingSet=
+AmbientCapabilities=
+
+[Install]
+WantedBy=multi-user.target
