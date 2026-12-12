@@ -25,6 +25,24 @@ import segundaImg from '../assets/Segunda.jpg';
 import terceraImg from '../assets/Tercera.jpg';
 import cuartaImg from '../assets/Cuarta.jpg';
 import temploImg from '../assets/Templo.jpg';
+// Miniaturas de 24 px (< 1 KB, van incrustadas en el JS): se ven al instante, difuminadas
+// al estirarse, mientras termina de llegar la foto real. Así nunca se ve el fondo negro.
+// Si se cambia una foto, regenerar su miniatura (ver CLAUDE.md §7).
+import principalMini from '../assets/mini/Principal-mini.jpg';
+import segundaMini from '../assets/mini/Segunda-mini.jpg';
+import terceraMini from '../assets/mini/Tercera-mini.jpg';
+import cuartaMini from '../assets/mini/Cuarta-mini.jpg';
+
+const fondoMiniatura = (miniatura) => ({
+  backgroundImage: `url(${miniatura})`,
+  backgroundSize: 'cover',
+  backgroundPosition: 'center',
+});
+// Si una foto no llega (conexión que se corta), que no salga el ícono de imagen rota encima
+// de su miniatura difuminada
+const ocultarSiFalla = (evento) => {
+  evento.currentTarget.style.visibility = 'hidden';
+};
 
 // ============================================================================
 // CONFIGURACIÓN EDITABLE DE FECHA, UBICACIONES Y PALETA DE VESTIMENTA
@@ -372,11 +390,12 @@ const HeroTransicionMovil = () => {
               CAPA FOTO 1: Principal.jpg
              ================================================================ */}
           <motion.div
-            style={{ opacity: opacityPrincipal, scale: scalePrincipal }}
+            style={{ opacity: opacityPrincipal, scale: scalePrincipal, ...fondoMiniatura(principalMini) }}
             className="pointer-events-none absolute inset-0 z-0 gpu-layer"
           >
             <img
               src={principalImg}
+              onError={ocultarSiFalla}
               alt="Alejandro y Frida · Portada Principal"
               loading="eager"
               decoding="async"
@@ -388,11 +407,12 @@ const HeroTransicionMovil = () => {
               CAPA FOTO 2: Segunda.jpg
              ================================================================ */}
           <motion.div
-            style={{ opacity: opacitySegunda, scale: scaleSegunda }}
+            style={{ opacity: opacitySegunda, scale: scaleSegunda, ...fondoMiniatura(segundaMini) }}
             className="pointer-events-none absolute inset-0 z-10 gpu-layer"
           >
             <img
               src={segundaImg}
+              onError={ocultarSiFalla}
               alt="Alejandro y Frida · Segunda Fotografía"
               loading="eager"
               decoding="async"
@@ -404,11 +424,12 @@ const HeroTransicionMovil = () => {
               CAPA FOTO 3: Tercera.jpg (Manos y anillo al centro)
              ================================================================ */}
           <motion.div
-            style={{ opacity: opacityTercera, scale: scaleTercera }}
+            style={{ opacity: opacityTercera, scale: scaleTercera, ...fondoMiniatura(terceraMini) }}
             className="pointer-events-none absolute inset-0 z-20 gpu-layer"
           >
             <img
               src={terceraImg}
+              onError={ocultarSiFalla}
               alt="Alejandro y Frida · Detalle de manos y anillo"
               loading="eager"
               decoding="async"
@@ -420,11 +441,12 @@ const HeroTransicionMovil = () => {
               CAPA FOTO 4: Cuarta.jpg (Novia y caballo al centro)
              ================================================================ */}
           <motion.div
-            style={{ opacity: opacityCuarta, scale: scaleCuarta }}
+            style={{ opacity: opacityCuarta, scale: scaleCuarta, ...fondoMiniatura(cuartaMini) }}
             className="pointer-events-none absolute inset-0 z-[25] gpu-layer"
           >
             <img
               src={cuartaImg}
+              onError={ocultarSiFalla}
               alt="Código de Vestimenta · Novia y caballo"
               loading="eager"
               decoding="async"

@@ -4,6 +4,17 @@ import { useFamilia } from '../context/FamiliaContext';
 import HeroTransicionMovil from '../components/HeroTransicionMovil';
 import SeccionLoginQuinta from '../components/SeccionLoginQuinta';
 import PanelFamiliarMovil from '../components/PanelFamiliarMovil';
+import { FOTOS_RECORRIDO, precargarImagenes } from '../utils/precargaFotos';
+import { actualizarProgresoCarga, ocultarPantallaCarga } from '../utils/pantallaCarga';
+
+// Las letras "Alejandro y Frida" (Great Vibes) se miden para la coreografía de la Sección 2;
+// se esperan, pero sin dejar a nadie atorado si Google Fonts tarda.
+const ESPERA_MAXIMA_FUENTES_MS = 4000;
+const esperarFuentes = () =>
+  Promise.race([
+    document.fonts?.ready ?? Promise.resolve(),
+    new Promise((resolver) => window.setTimeout(resolver, ESPERA_MAXIMA_FUENTES_MS)),
+  ]);
 
 /**
  * Página principal — Experiencia Completa 100% Mobile-First (Etapas 1 y 2)
@@ -23,6 +34,22 @@ const Home = () => {
   const [mostrarPanelFamiliar, setMostrarPanelFamiliar] = useState(() =>
     Boolean(familia)
   );
+
+  // Pantalla de carga (index.html): se retira cuando las fotos ya están descargadas, para que
+  // nadie vea el fondo negro. Si la familia ya tenía sesión abierta entra directo a su panel,
+  // que no usa las fotos, y no hay nada que esperar (las fotos se cargan si vuelve a ellas).
+  useEffect(() => {
+    if (mostrarPanelFamiliar && familia) {
+      ocultarPantallaCarga();
+      return;
+    }
+    Promise.all([
+      precargarImagenes(FOTOS_RECORRIDO, actualizarProgresoCarga),
+      esperarFuentes(),
+    ]).then(ocultarPantallaCarga);
+    // Solo al abrir la página
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // Si la sesión se borra externamente, volvemos automáticamente al recorrido fotográfico
   useEffect(() => {

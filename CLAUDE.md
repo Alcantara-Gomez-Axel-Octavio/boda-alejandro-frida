@@ -65,7 +65,12 @@ Boda-Dani/
         │   ├── Tercera.jpg          # Sección 3 — Manos y anillo (Ubicaciones)
         │   ├── Cuarta.jpg           # Sección 4 — Novia y caballo (Código de Vestimenta)
         │   ├── Quinta.jpg           # Sección 5 — Pareja y caballo (Login Familiar)
-        │   └── Templo.jpg           # Miniatura del Templo Expiatorio en Sección 3
+        │   ├── Templo.jpg           # Miniatura del Templo Expiatorio en Sección 3
+        │   └── mini/                # *-mini.jpg de 24 px: respaldo difuminado mientras carga cada foto
+        ├── utils/
+        │   ├── pantallaCarga.js     # Barra de avance y retiro de la pantalla de carga (#pantalla-carga de index.html)
+        │   ├── precargaFotos.js     # Precarga + decode() de las 6 fotos del recorrido
+        │   └── fechas.js            # formatearFechaLimite (es-MX, America/Mexico_City)
         ├── hooks/
         │   └── useCountdown.js      # Hook de cuenta regresiva en tiempo real hacia fecha ISO
         ├── context/
@@ -177,13 +182,22 @@ Cuando el usuario no está dentro del panel familiar, ve dos bloques consecutivo
 - **Mantener `pointer-events` dinámicos** en las capas sticky de Sección 3 (`0.56 <= p <= 0.76`) y Sección 4 (`p >= 0.84`), dejando las capas inactivas en `pointer-events-none` para no interceptar toques en móvil.
 - **Mantener solo `transform` y `opacity`** en animaciones de scroll (evitar animar `top`/`left`/`width`/`font-size`).
 
+### 6.4 Pantalla de Carga y Miniaturas de Respaldo (para que nunca se vea negro)
+
+- **Pantalla de carga** (`#pantalla-carga` en `frontend/index.html`, con CSS en línea en `<head>`): se ve desde el primer pintado, antes de que llegue el JS. Muestra anillo, "Alejandro y Frida", fecha, barra dorada y porcentaje. A los 7 s aparece "Tu conexión va un poco lenta…".
+  - `Home.jsx` la retira (`ocultarPantallaCarga`) cuando las 6 fotos están descargadas y decodificadas (`precargarImagenes`) y las fuentes listas (tope de 4 s).
+  - Si la familia ya tenía sesión y entra directo a su panel, se retira de inmediato. `App.jsx` también la retira en `/reserva` (con `useMatch`, **no** con "ruta distinta de `/`": la ruta comodín redirige a `/` y la quitaría antes de tiempo).
+  - Seguros: mínimo 700 ms visible (sin parpadeo) y máximo 15 s desde que abre la página. No hay retiro por CSS, a propósito: con internet malísimo dejaría una página en blanco. `<noscript>` la oculta.
+  - Mientras está encima, bloquea el desplazamiento (`touchmove`/`wheel`), para que la invitación empiece arriba.
+- **Miniaturas** (`src/assets/mini/*-mini.jpg`, 24 px, < 1 KB, incrustadas en el JS): son el `background-image` de cada capa de foto del hero y de la sección Quinta. Si una foto tarda o falla, se ve su versión difuminada en vez de negro; `onError` oculta el ícono de imagen rota. **Si se cambia una foto, regenerar su miniatura**: 24 px de ancho, JPEG calidad ~60, con el mismo encuadre.
+
 ---
 
 ## 7. Pendientes Conocidos / Próximos Pasos Sugeridos
 
 1. **Miniatura del salón** (opcional) en `RECEPCION_CONFIG.imagen` de `frontend/src/components/HeroTransicionMovil.jsx`. Los horarios ya están (`CEREMONIA_CONFIG.horario` / `.llegada`, `RECEPCION_CONFIG.horario`).
 2. **Invitados reales cargados (12-dic-2026)**: 65 familias / 146 invitados de la fase 1 se cargaron en `axel_db` desde el Excel de los novios con un generador que vive FUERA del repo (`../carga_invitados/`, junto con los códigos de acceso; `familias_y_codigos.csv` se exporta desde la base con `exportar_codigos.js`). **No volver a ejecutar `database.sql` completo**: hace `DROP TABLE` y borraría todas las familias y confirmaciones; cualquier cambio de esquema debe ir como `ALTER TABLE` en un script aparte, con respaldo previo.
-3. **Fotografías optimizadas (12-dic-2026)**: las de `frontend/src/assets/` se comprimieron a 2400 px de lado mayor, JPEG calidad 82 (~290–690 KB c/u; antes 4.5–10 MB). Los originales están FUERA del repo en `../fotos_originales/`. Si se cambia una foto, volver a comprimirla igual antes de subirla.
+3. **Fotografías optimizadas (12-dic-2026)**: las de `frontend/src/assets/` se comprimieron a 2400 px de lado mayor, JPEG calidad 82 (~290–690 KB c/u; antes 4.5–10 MB). Los originales están FUERA del repo en `../fotos_originales/`. Si se cambia una foto, volver a comprimirla igual antes de subirla y regenerar su miniatura en `src/assets/mini/` (ver §6.4).
 4. **Limpieza opcional de archivos heredados**: `frontend/src/config/fotosBoda.js`, `frontend/public/fotos/`, `frontend/src/pages/Reserva.jsx`, `frontend/src/components/Sobre3D.jsx` y `frontend/src/components/SeccionRSVP.jsx` son de la iteración previa; se conservaron intactos pero ya no se usan en `/` (pueden depurarse cuando el usuario decida).
 5. **Despliegue a producción**:
    - **Frontend** (`npm run build` → carpeta `dist/`):

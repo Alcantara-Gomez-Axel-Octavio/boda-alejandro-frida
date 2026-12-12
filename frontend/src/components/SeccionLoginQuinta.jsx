@@ -4,6 +4,8 @@ import { useFamilia } from '../context/FamiliaContext';
 
 // Importación exacta respetando mayúsculas y minúsculas
 import quintaImg from '../assets/Quinta.jpg';
+// Miniatura de 24 px: se ve difuminada al instante mientras llega la foto real (sin negro)
+import quintaMini from '../assets/mini/Quinta-mini.jpg';
 
 /**
  * Sección 5 (Quinta.jpg) — Acceso Familiar con Código
@@ -59,11 +61,16 @@ const SeccionLoginQuinta = ({ onLoginExitoso }) => {
       ref={seccionRef}
       id="acceso-familiar"
       aria-label="Acceso familiar con código de invitación"
-      className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-stone-950"
+      className="relative min-h-[100dvh] w-full overflow-hidden flex flex-col justify-between bg-stone-950 bg-cover bg-center"
+      style={{ backgroundImage: `url(${quintaMini})` }}
     >
       {/* Fondo Quinta.jpg limpio, claro y sin filtros oscuros */}
       <img
         src={quintaImg}
+        onError={(evento) => {
+          // Sin ícono de imagen rota: se queda la miniatura difuminada del fondo
+          evento.currentTarget.style.visibility = 'hidden';
+        }}
         alt="Alejandro y Frida · Fotografía ecuestre de acceso familiar"
         loading="eager"
         decoding="async"

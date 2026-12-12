@@ -45,9 +45,123 @@
       href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Great+Vibes&family=Pinyon+Script&family=Plus+Jakarta+Sans:wght@300;400;500;600;700&display=swap"
       rel="stylesheet"
     />
+
+    <!-- Pantalla de carga: CSS en línea para que se vea desde el primer instante, antes de
+         que llegue el JS. src/utils/pantallaCarga.js mueve la barra y la retira cuando las
+         fotos están listas (src/pages/Home.jsx). -->
+    <style>
+      #pantalla-carga {
+        --pc-progreso: 0;
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        text-align: center;
+        color: #f6f3ec;
+        background: radial-gradient(120% 80% at 50% 38%, #2a221d 0%, #1c1917 55%, #0f0d0c 100%);
+        touch-action: none;
+        overscroll-behavior: none;
+        transition: opacity 0.6s ease, visibility 0.6s ease;
+        /* Sin retiro por CSS a propósito: con internet malísimo el JS puede tardar mucho y
+           quitarla dejaría una página en blanco. El seguro de 15 s está en pantallaCarga.js. */
+      }
+      #pantalla-carga.pc-saliendo {
+        opacity: 0;
+        visibility: hidden;
+        pointer-events: none;
+      }
+      .pc-contenido {
+        padding: 0 2rem;
+        max-width: 22rem;
+      }
+      .pc-anillo {
+        display: block;
+        width: 4.5rem;
+        height: 4.5rem;
+        margin: 0 auto 1.25rem;
+        animation: pc-latido 2.4s ease-in-out infinite;
+      }
+      .pc-nombres {
+        margin: 0;
+        /* Respaldo serif (no "cursive": en Windows/Android sale tipo Comic Sans) mientras
+           llega Great Vibes de Google Fonts */
+        font-family: "Great Vibes", "Pinyon Script", Georgia, "Times New Roman", serif;
+        font-size: 2.75rem;
+        line-height: 1.15;
+        font-weight: 400;
+      }
+      .pc-fecha {
+        margin: 0.5rem 0 0;
+        font: 500 0.68rem/1.4 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        letter-spacing: 0.32em;
+        text-transform: uppercase;
+        color: rgba(246, 243, 236, 0.72);
+      }
+      .pc-barra {
+        position: relative;
+        width: 11rem;
+        height: 2px;
+        margin: 2.25rem auto 0;
+        overflow: hidden;
+        border-radius: 2px;
+        background: rgba(184, 145, 82, 0.22);
+      }
+      .pc-barra > span {
+        position: absolute;
+        inset: 0;
+        background: #b89152;
+        transform-origin: left center;
+        transform: scaleX(var(--pc-progreso));
+        transition: transform 0.5s ease;
+      }
+      .pc-texto {
+        margin: 0.9rem 0 0;
+        font: 400 0.72rem/1.4 "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+        letter-spacing: 0.08em;
+        color: rgba(246, 243, 236, 0.62);
+      }
+      .pc-lento {
+        margin: 0.35rem 0 0;
+        font: italic 400 0.85rem/1.4 "Cormorant Garamond", Georgia, serif;
+        color: rgba(246, 243, 236, 0.55);
+        opacity: 0;
+        animation: pc-aparecer 0.8s ease 7s forwards;
+      }
+      @keyframes pc-latido {
+        0%, 100% { transform: scale(1); opacity: 0.88; }
+        50% { transform: scale(1.06); opacity: 1; }
+      }
+      @keyframes pc-aparecer {
+        to { opacity: 1; }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .pc-anillo { animation: none; }
+        .pc-barra > span { transition: none; }
+      }
+    </style>
+    <noscript><style>#pantalla-carga { display: none; }</style></noscript>
   </head>
   <body class="bg-[#F6F3EC] text-[#2A1E17] antialiased selection:bg-[#B89152]/25 selection:text-[#1C1512]">
     <noscript>Para ver la invitación activa JavaScript en tu navegador.</noscript>
+
+    <!-- Pantalla de carga (estilos arriba, en <head>) -->
+    <div id="pantalla-carga" role="status" aria-label="Cargando la invitación">
+      <div class="pc-contenido">
+        <svg class="pc-anillo" viewBox="0 0 64 64" aria-hidden="true">
+          <circle cx="32" cy="38.5" r="14.5" fill="none" stroke="#B89152" stroke-width="3.5" />
+          <path d="M22.5 17.5 L27 11 H37 L41.5 17.5 L32 28 Z" fill="#F6F3EC" stroke="#B89152" stroke-width="1.6" stroke-linejoin="round" />
+          <path d="M22.5 17.5 H41.5 M27 11 L29.5 17.5 L32 28 L34.5 17.5 L37 11" fill="none" stroke="#B89152" stroke-width="1.1" stroke-linejoin="round" />
+        </svg>
+        <p class="pc-nombres">Alejandro y Frida</p>
+        <p class="pc-fecha">30 · enero · 2027</p>
+        <div class="pc-barra" aria-hidden="true"><span></span></div>
+        <p class="pc-texto">Preparando tu invitación <span data-pc-porcentaje aria-hidden="true"></span></p>
+        <p class="pc-lento">Tu conexión va un poco lenta, ya casi está…</p>
+      </div>
+    </div>
+
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>

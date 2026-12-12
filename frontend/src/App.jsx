@@ -1,8 +1,9 @@
-import React, { Suspense, lazy } from 'react';
-import { BrowserRouter as Router, Routes, Route, Navigate, useLocation } from 'react-router-dom';
+import React, { Suspense, lazy, useEffect } from 'react';
+import { BrowserRouter as Router, Routes, Route, Navigate, useLocation, useMatch } from 'react-router-dom';
 import { FamiliaProvider } from './context/FamiliaContext';
 import Navbar from './components/Navbar';
 import Home from './pages/Home';
+import { ocultarPantallaCarga } from './utils/pantallaCarga';
 
 // /reserva es la vista heredada con el sobre 3D (three.js, ~1 MB): se carga aparte
 // solo si alguien entra a esa ruta, para que la invitación principal abra rápido.
@@ -12,6 +13,15 @@ function AppLayout() {
   const location = useLocation();
   // En la portada mobile-first (Etapa 1) ocultamos el Navbar para una experiencia 100% inmersiva a pantalla completa
   const mostrarNavbar = location.pathname !== '/';
+
+  // La pantalla de carga espera las fotos de la portada (Home la retira). /reserva no las usa:
+  // ahí se retira de inmediato. Ojo: no usar "cualquier ruta distinta de /", porque un enlace
+  // mal copiado (ruta comodín) también es distinto de / en el primer render, antes de que
+  // <Navigate> lleve a la portada, y la pantalla se iría antes de que carguen las fotos.
+  const enReserva = useMatch('/reserva');
+  useEffect(() => {
+    if (enReserva) ocultarPantallaCarga();
+  }, [enReserva]);
 
   return (
     <>
