@@ -174,6 +174,7 @@ Cuando el usuario no está dentro del panel familiar, ve dos bloques consecutivo
   - Barra sticky con **"Volver a las fotos"** (conserva sesión) y **"Cerrar sesión"**.
   - Cuenta regresiva hacia la fecha límite (`20 de diciembre de 2026`, la manda el backend) con bloqueo automático en modo solo lectura si vence.
   - Lista de integrantes con botones táctiles (`min-h-[44px]`) **`Asistiré`** / **`No asistiré`**.
+  - **Mesa de Regalos (`MesaDeRegalos.jsx`)**: integrada al pie del panel de confirmación (y en `SeccionRSVP.jsx`) con botones directos a **Liverpool** (en línea + botón para copiar No. de evento `60040726` para tienda física), **Amazon México** y **Transferencia Banco Nu** (CLABE `638180010124165174`, titular *Frida Sofia Allende*, con botón de copiado en 1 toque compatible con navegadores embebidos de WhatsApp).
   - Cuadrícula de 8 mesas + **diagrama radial interactivo de 10 sillas** (`w-[312px]` en móvil, sillas de `58px`) diferenciando sillas libres, ocupadas por tu familia (bronce `#B89152`) y ocupadas por otros invitados (mostrando quién ocupa cada lugar).
 
 ### 6.3 Invariantes Técnicas Críticas (No Romper)

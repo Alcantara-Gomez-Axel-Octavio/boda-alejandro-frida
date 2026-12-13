@@ -16,6 +16,7 @@ import { useFamilia } from '../context/FamiliaContext';
 import { useCountdown } from '../hooks/useCountdown';
 import { formatearFechaLimite } from '../utils/fechas';
 import DiagramaMesaRadial from './DiagramaMesaRadial';
+import MesaDeRegalos from './MesaDeRegalos';
 
 /**
  * Panel Familiar Editorial (100% Mobile-First)
@@ -412,6 +413,9 @@ const PanelFamiliarMovil = ({ onVolverFotos, onCerrarSesion }) => {
             Más adelante te compartiremos los lugares en las mesas.
           </p>
         )}
+
+        {/* MESA DE REGALOS / OBSEQUIO */}
+        <MesaDeRegalos />
       </div>
     </motion.div>
   );

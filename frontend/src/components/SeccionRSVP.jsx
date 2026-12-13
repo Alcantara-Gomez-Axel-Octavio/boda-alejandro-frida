@@ -16,6 +16,7 @@ import { useFamilia } from '../context/FamiliaContext';
 import { useCountdown } from '../hooks/useCountdown';
 import { formatearFechaLimite } from '../utils/fechas';
 import DiagramaMesaRadial from './DiagramaMesaRadial';
+import MesaDeRegalos from './MesaDeRegalos';
 
 const SeccionRSVP = () => {
   const {
@@ -532,6 +533,9 @@ const SeccionRSVP = () => {
                 onRecargarMesas={cargarMesas}
               />
             )}
+
+            {/* MESA DE REGALOS / OBSEQUIO */}
+            <MesaDeRegalos />
           </div>
         )}
       </div>

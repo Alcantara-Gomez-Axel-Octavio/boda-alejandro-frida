@@ -28,3 +28,10 @@ Thumbs.db
 # Archivos SQL vacíos antiguos en raíz
 archivo.sql
 Base de datos.sql
+
+# Datos privados de invitados e invitaciones generadas (NUNCA subir a repositorio público)
+codigos_por_familia.xlsx
+*.xlsx
+*.csv
+invitaciones_generadas/
+
